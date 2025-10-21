@@ -16,16 +16,15 @@ class Grammar:
         """Añade una regla a la gramática"""
         self.variables.add(left)
         self.rules[left].append(right)
-        
-        # Identificar terminales
-        tokens = right.split()
-        for token in tokens:
-            if not token.isupper() or len(token) == 1 and token.islower():
-                self.terminals.add(token)
-            elif token in self.variables or all(c.isupper() for c in token):
-                continue
-            else:
-                self.terminals.add(token)
+
+    def finalize_symbols(self):
+        rhs_tokens = set()
+
+        for prods in self.rules.values():
+            for prod in prods:
+                rhs_tokens.update(prod.split())
+
+        self.terminals = {t for t in rhs_tokens if t not in self.variables and t.islower()}
     
     def print_grammar(self):
         """Imprime la gramática de forma legible"""
@@ -118,29 +117,22 @@ class CNFConverter:
         print("  Convirtiendo a forma binaria...")
         new_rules = defaultdict(list)
         
-        for var, productions in cnf.rules.items():
-            for prod in productions:
-                tokens = prod.split()
-                
-                if len(tokens) <= 2:
-                    new_rules[var].append(prod)
+        for A, prods in cnf.rules.items():
+            for prod in prods:
+                X = prod.split()
+                if len(X) <= 2:
+                    new_rules[A].append(prod)
                 else:
-                    # Crear nuevas variables para producciones largas
-                    current = tokens[0]
-                    for i in range(1, len(tokens) - 1):
-                        new_var = f'X{self.new_var_counter}'
-                        self.new_var_counter += 1
-                        cnf.variables.add(new_var)
-                        
-                        if i == 1:
-                            new_rules[var].append(f"{current} {new_var}")
-                        
-                        if i < len(tokens) - 2:
-                            next_var = f'X{self.new_var_counter}'
-                            new_rules[new_var].append(f"{tokens[i]} {next_var}")
-                        else:
-                            new_rules[new_var].append(f"{tokens[i]} {tokens[i+1]}")
-        
+                    z_prev = f'X{self.new_var_counter}'; self.new_var_counter += 1
+                    cnf.variables.add(z_prev)
+                    new_rules[A].append(f"{X[0]} {z_prev}")
+                    for i in range(1, len(X)-2):
+                        z_next = f'X{self.new_var_counter}'; self.new_var_counter += 1
+                        cnf.variables.add(z_next)
+                        new_rules[z_prev].append(f"{X[i]} {z_next}")
+                        z_prev = z_next
+                    new_rules[z_prev].append(f"{X[-2]} {X[-1]}")
+
         cnf.rules = new_rules
     
     def _replace_terminals(self, cnf: Grammar):
@@ -320,6 +312,7 @@ def input_grammar() -> Grammar:
     if start:
         grammar.start_symbol = start
     
+    grammar.finalize_symbols()
     return grammar
 
 
@@ -364,6 +357,7 @@ def load_example_grammar() -> Grammar:
     for left, right in rules:
         grammar.add_rule(left, right)
     
+    grammar.finalize_symbols()
     return grammar
 
 
