@@ -2,6 +2,7 @@ import time
 from typing import List, Dict, Set, Tuple, Optional
 from collections import defaultdict
 import json
+import os
 
 class Grammar:
     """Clase para representar una gramática libre de contexto"""
@@ -35,6 +36,73 @@ class Grammar:
         for var in sorted(self.rules.keys()):
             for production in self.rules[var]:
                 print(f"  {var} → {production}")
+
+    def save_to_file(self, filename: str):
+        """Guarda la gramática en un archivo de texto"""
+        try:
+            with open(filename, 'w', encoding='utf-8') as f:
+                f.write(f"Start: {self.start_symbol}\n")
+                f.write("Rules:\n")
+                for var in sorted(self.rules.keys()):
+                    productions = " | ".join(self.rules[var])
+                    f.write(f"{var} -> {productions}\n")
+            print(f"✓ Gramática guardada en: {filename}")
+            return True
+        except Exception as e:
+            print(f"✗ Error al guardar: {e}")
+            return False
+
+    @classmethod
+    def load_from_file(cls, filename: str) -> 'Grammar':
+        """Carga una gramática desde un archivo de texto"""
+        grammar = cls()
+        try:
+            with open(filename, 'r', encoding='utf-8') as f:
+                lines = f.readlines()
+            
+            start_symbol_set = False
+            
+            for line in lines:
+                line = line.strip()
+                if not line or line.startswith('#'):
+                    continue
+                
+                # Leer símbolo inicial
+                if line.startswith('Start:'):
+                    grammar.start_symbol = line.split(':')[1].strip()
+                    start_symbol_set = True
+                    continue
+                
+                # Saltar línea de "Rules:"
+                if line == 'Rules:':
+                    continue
+                
+                # Leer reglas
+                if '->' in line:
+                    left, right = line.split('->')
+                    left = left.strip()
+                    
+                    # Separar las producciones alternativas
+                    productions = [p.strip() for p in right.split('|')]
+                    
+                    for prod in productions:
+                        if prod:
+                            grammar.add_rule(left, prod)
+            
+            # Si no se especificó símbolo inicial, usar el primero encontrado
+            if not start_symbol_set and grammar.rules:
+                grammar.start_symbol = next(iter(grammar.rules.keys()))
+            
+            grammar.finalize_symbols()
+            print(f"✓ Gramática cargada desde: {filename}")
+            return grammar
+            
+        except FileNotFoundError:
+            print(f"✗ Archivo no encontrado: {filename}")
+            return None
+        except Exception as e:
+            print(f"✗ Error al cargar: {e}")
+            return None
 
 
 class CNFConverter:
@@ -316,49 +384,31 @@ def input_grammar() -> Grammar:
     return grammar
 
 
-def load_example_grammar() -> Grammar:
-    """Carga la gramática de ejemplo del documento"""
-    grammar = Grammar()
-    
-    # Reglas del ejemplo
-    rules = [
-        ("S", "NP VP"),
-        ("VP", "VP PP"),
-        ("VP", "V NP"),
-        ("VP", "cooks"),
-        ("VP", "drinks"),
-        ("VP", "eats"),
-        ("VP", "cuts"),
-        ("PP", "P NP"),
-        ("NP", "Det N"),
-        ("NP", "he"),
-        ("NP", "she"),
-        ("V", "cooks"),
-        ("V", "drinks"),
-        ("V", "eats"),
-        ("V", "cuts"),
-        ("P", "in"),
-        ("P", "with"),
-        ("N", "cat"),
-        ("N", "dog"),
-        ("N", "beer"),
-        ("N", "cake"),
-        ("N", "juice"),
-        ("N", "meat"),
-        ("N", "soup"),
-        ("N", "fork"),
-        ("N", "knife"),
-        ("N", "oven"),
-        ("N", "spoon"),
-        ("Det", "a"),
-        ("Det", "the")
-    ]
-    
-    for left, right in rules:
-        grammar.add_rule(left, right)
-    
-    grammar.finalize_symbols()
-    return grammar
+
+def save_sentences_to_file(sentences: List[str], filename: str):
+    """Guarda una lista de oraciones en un archivo"""
+    try:
+        with open(filename, 'w', encoding='utf-8') as f:
+            for sentence in sentences:
+                f.write(sentence + '\n')
+        print(f"✓ Oraciones guardadas en: {filename}")
+    except Exception as e:
+        print(f"✗ Error al guardar oraciones: {e}")
+
+
+def load_sentences_from_file(filename: str) -> List[str]:
+    """Carga una lista de oraciones desde un archivo"""
+    try:
+        with open(filename, 'r', encoding='utf-8') as f:
+            sentences = [line.strip() for line in f if line.strip() and not line.startswith('#')]
+        print(f"✓ Oraciones cargadas desde: {filename}")
+        return sentences
+    except FileNotFoundError:
+        print(f"✗ Archivo no encontrado: {filename}")
+        return []
+    except Exception as e:
+        print(f"✗ Error al cargar oraciones: {e}")
+        return []
 
 
 def main():
@@ -366,21 +416,34 @@ def main():
     print("ANALIZADOR CYK - GRAMÁTICAS LIBRES DE CONTEXTO")
     print("=" * 60)
     
+    
+    grammar = None
+    
     # Opción para cargar gramática
     print("\n¿Cómo desea ingresar la gramática?")
     print("1. Ingresar manualmente")
-    print("2. Usar gramática de ejemplo del proyecto")
+    print("2. Cargar desde archivo")
     
-    choice = input("Opción (1 o 2): ").strip()
+    choice = input("Opción (1, 2): ").strip()
     
+
     if choice == '2':
-        grammar = load_example_grammar()
-        print("\nGramática de ejemplo cargada.")
+        filename = input("Nombre del archivo de gramática (ej: gramatica.txt): ").strip()
+        grammar = Grammar.load_from_file(filename)
+        if grammar is None:
+            print("Volviendo a menú principal...")
+            return
     else:
         grammar = input_grammar()
     
     # Mostrar la gramática original
     grammar.print_grammar()
+    
+    # Opción para guardar gramática
+    save_choice = input("\n¿Desea guardar esta gramática en un archivo? (s/n): ").strip().lower()
+    if save_choice == 's':
+        filename = input("Nombre del archivo (ej: mi_gramatica.txt): ").strip()
+        grammar.save_to_file(filename)
     
     # Convertir a CNF
     converter = CNFConverter(grammar)
@@ -396,23 +459,52 @@ def main():
     print("\n" + "=" * 60)
     print("ANÁLISIS DE ORACIONES")
     print("=" * 60)
-    print("Ingrese oraciones para analizar (escriba 'FIN' para terminar)")
     
-    while True:
-        sentence = input("\nOración: ").strip()
-        
-        if sentence.upper() == 'FIN':
-            break
-        
-        if not sentence:
-            continue
+    print("\n¿Cómo desea ingresar las oraciones?")
+    print("1. Ingresar manualmente")
+    print("2. Cargar desde archivo")
+    
+    sentence_choice = input("Opción (1, 2): ").strip()
+    
+    sentences = []
+    
+    if sentence_choice == '2':
+        filename = input("Nombre del archivo de oraciones (ej: oraciones.txt): ").strip()
+        sentences = load_sentences_from_file(filename)
+        if not sentences:
+            print("No se pudieron cargar oraciones, volviendo a ingreso manual...")
+            sentence_choice = '1'  
+    if sentence_choice == '1' or not sentences:
+        print("\nIngrese oraciones para analizar (escriba 'FIN' para terminar)")
+        while True:
+            sentence = input("\nOración: ").strip()
+            
+            if sentence.upper() == 'FIN':
+                break
+            
+            if not sentence:
+                continue
+            
+            sentences.append(sentence)
+    
+    # Opción para guardar las oraciones ingresadas
+    if sentences:
+        save_sentences = input("\n¿Desea guardar estas oraciones en un archivo? (s/n): ").strip().lower()
+        if save_sentences == 's':
+            filename = input("Nombre del archivo (ej: mis_oraciones.txt): ").strip()
+            save_sentences_to_file(sentences, filename)
+    
+    # Procesar cada oración
+    for i, sentence in enumerate(sentences, 1):
+        print(f"\n{'='*50}")
+        print(f"ORACIÓN {i}: '{sentence}'")
+        print(f"{'='*50}")
         
         # Parsear la oración
         is_valid, elapsed_time = parser.parse(sentence)
         
         # Mostrar resultado
-        print("\n" + "=" * 40)
-        print(f"RESULTADO: {'SÍ' if is_valid else 'NO'}")
+        print(f"\nRESULTADO: {'SÍ' if is_valid else 'NO'}")
         print(f"Tiempo de ejecución: {elapsed_time:.6f} segundos")
         
         if is_valid:
@@ -420,7 +512,6 @@ def main():
             parser.print_parse_tree()
         else:
             print(f"La oración '{sentence}' NO PERTENECE al lenguaje")
-        print("=" * 40)
 
 
 if __name__ == "__main__":

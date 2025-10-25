@@ -1,0 +1,11 @@
+# Oraciones de ejemplo para probar el parser
+he eats
+she drinks juice
+the cat eats the meat
+a dog drinks beer
+he cooks in the oven
+she cuts the cake with a knife
+the cat eats the meat with a fork
+a dog drinks juice in the kitchen
+he cooks soup with a spoon
+she eats the cake with the fork

@@ -1,0 +1,17 @@
+# Gramática2
+Start: S
+Rules:
+S -> NP VP | S Conj S
+NP -> Det Nom | Det Adj Nom | NP PP | Pro | NP Conj NP
+VP -> V | V NP | V NP PP | VP Adv | VP PP | Aux VP
+PP -> Prep NP
+Nom -> N | Adj N | Nom PP | Nom Conj Nom
+Pro -> i | you | he | she | it | we | they
+Det -> the | a | an | this | that | these | those
+Adj -> big | small | red | blue | green | happy | sad | quick | slow | beautiful | ugly
+N -> dog | cat | house | car | book | computer | teacher | student | city | park | food | water
+V -> runs | walks | eats | drinks | reads | writes | sees | hears | knows | thinks | loves | hates
+Adv -> quickly | slowly | happily | sadly | here | there | now | then
+Prep -> in | on | at | with | by | for | about | of | to | from
+Conj -> and | or | but | because | when | if
+Aux -> can | could | will | would | may | might | must | should
